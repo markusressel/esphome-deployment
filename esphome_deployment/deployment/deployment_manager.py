@@ -429,12 +429,12 @@ class DeploymentManager:
             key=lambda x: x.stat().st_mtime
         )
 
-        while len(existing_logs) >= AppConfig.LOG_FILES_TO_KEEP.value:
+        while existing_logs and len(existing_logs) >= AppConfig.LOG_FILES_TO_KEEP.value:
             oldest_log = existing_logs.pop(0)
             try:
                 oldest_log.unlink()
-            except OSError:
-                pass
+            except OSError as ex:
+                self.LOGGER.warning(f"Failed to delete old log file '{oldest_log}': {ex}")
 
         # 2. Create a clean filename
         timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -451,50 +451,53 @@ class DeploymentManager:
 
         # Inject sitecustomize to mock time.time() for reproducible builds
         # This is a hack to bypass ESPHome's lack of SOURCE_DATE_EPOCH support
-        hook_dir = tempfile.mkdtemp(prefix="esphome_hook_")
-        hook_path = os.path.join(hook_dir, "sitecustomize.py")
-        with open(hook_path, "w", encoding="utf-8") as f:
-            f.write(textwrap.dedent("""\
-                import time
-                import os
-                original_time = time.time
+        with tempfile.TemporaryDirectory(prefix="esphome_hook_") as hook_dir:
+            hook_path = os.path.join(hook_dir, "sitecustomize.py")
+            with open(hook_path, "w", encoding="utf-8") as f:
+                f.write(textwrap.dedent("""\
+                    import time
+                    import os
+                    original_time = time.time
 
-                def mocked_time():
-                    import traceback
-                    for frame in traceback.extract_stack():
-                        if "get_build_info" in frame.name:
-                            epoch = os.environ.get("SOURCE_DATE_EPOCH")
-                            if epoch:
-                                return float(epoch)
-                    return original_time()
+                    def mocked_time():
+                        import traceback
+                        for frame in traceback.extract_stack():
+                            if "get_build_info" in frame.name:
+                                epoch = os.environ.get("SOURCE_DATE_EPOCH")
+                                if epoch:
+                                    return float(epoch)
+                        return original_time()
 
-                time.time = mocked_time
-            """))
+                    time.time = mocked_time
+                """))
 
-        env["PYTHONPATH"] = hook_dir + (os.pathsep + env.get("PYTHONPATH", ""))
+            # an empty entry would add the working directory to the import path
+            env["PYTHONPATH"] = os.pathsep.join(filter(None, [hook_dir, env.get("PYTHONPATH")]))
 
-        with open(log_file, "w", encoding="utf-8") as f:
-            process = subprocess.Popen(
-                ['esphome', *args],
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,  # Merge stderr in stdout
-                env=env,
-                text=True,
-                bufsize=1  # Line-buffered for realtime streaming
-            )
+            with open(log_file, "w", encoding="utf-8") as f:
+                process = subprocess.Popen(
+                    ['esphome', *args],
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,  # Merge stderr in stdout
+                    env=env,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",  # the output of compilers and devices can contain anything
+                    bufsize=1  # Line-buffered for realtime streaming
+                )
 
-            if process.stdout:
-                for line in process.stdout:
-                    f.write(line)
-                    f.flush()
+                if process.stdout:
+                    for line in process.stdout:
+                        f.write(line)
+                        f.flush()
 
-                    if logger:
-                        logger.info(line.rstrip())
+                        if logger:
+                            logger.info(line.rstrip())
 
-            return_code = process.wait()
+                return_code = process.wait()
 
-            if return_code != 0:
-                raise subprocess.CalledProcessError(return_code, process.args)
+                if return_code != 0:
+                    raise subprocess.CalledProcessError(return_code, process.args)
 
     def _run_esphome_module(self, *args):
         """
