@@ -4,7 +4,7 @@ ENV PYTHONUNBUFFERED=1 \
     POETRY_VERSION="2.3.2" \
     PIP_DISABLE_PIP_VERSION_CHECK=on \
     VENV_HOME=/opt/poetry \
-    ESPHOME_VERSION="2026.2.4" \
+    ESPHOME_VERSION="2026.12.2" \
     PLATFORMIO_CORE_DIR=/config/.platformio
 
 RUN groupadd -g 1000 deployer && \
