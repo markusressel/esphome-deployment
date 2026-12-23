@@ -21,13 +21,13 @@ class ProgressAwareLoggingHandler(RichHandler):
             return Text(f"[{time_str}]")
 
         super().__init__(
+            *args,
             console=console,
             markup=True,
             rich_tracebacks=True,
             show_time=True,
             log_time_format=format_time_ms,
             omit_repeated_times=False,
-            *args,
             **kwargs
         )
         # set explicitly to None so the format_time_ms function is used for time formatting instead

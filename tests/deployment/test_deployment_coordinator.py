@@ -1,5 +1,5 @@
 from pathlib import Path
-from unittest.mock import MagicMock, patch, call
+from unittest.mock import MagicMock, patch
 
 from esphome_deployment.deployment import CompileOptions, UploadOptions
 from esphome_deployment.deployment.deployment_coordinator import DeploymentCoordinator

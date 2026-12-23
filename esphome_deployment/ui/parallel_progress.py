@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import threading
-from abc import ABC
 from typing import Dict, Optional
 
 from rich.console import Console
@@ -12,7 +11,7 @@ from esphome_deployment.ui.dynamic_bar_column import DynamicBarColumn
 from esphome_deployment.ui.util import get_device_color
 
 
-class WorkerResult(ABC):
+class WorkerResult:
 
     def is_success(self) -> bool:
         return False

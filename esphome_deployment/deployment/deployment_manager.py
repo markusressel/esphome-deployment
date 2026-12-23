@@ -214,7 +214,7 @@ class DeploymentManager:
         result = []
         for config in deployment_configurations:
             if not config.deploy:
-                self.LOGGER.warning(f"Skipping disabled deployment")
+                self.LOGGER.warning("Skipping disabled deployment")
                 raise DeploymentDisabledException(f"Deployment disabled for '{config.filename}' as per 'deploy' flag")
 
             result.append(config)
@@ -259,14 +259,14 @@ class DeploymentManager:
         :param deployment_config: the deployment configuration to compile
         """
         try:
-            self.LOGGER.debug(f"Compiling firmware...")
+            self.LOGGER.debug("Compiling firmware...")
             self.run_esphome(
                 deployment_config=deployment_config,
                 log_to_console=log_to_console,
                 command_and_args=['compile', str(deployment_config.file_path)]
             )
 
-            self.LOGGER.info(f"Successfully compiled")
+            self.LOGGER.info("Successfully compiled")
             self._remember_successful_compile(deployment_config)
         except Exception as e:
             self.LOGGER.error(f"Compilation failed: {e}")
@@ -298,7 +298,7 @@ class DeploymentManager:
         :param deployment_config: the deployment configuration to upload
         """
         try:
-            self.LOGGER.debug(f"Uploading firmware...")
+            self.LOGGER.debug("Uploading firmware...")
 
             device = self._resolve_target_device(deployment_config)
             if device:
@@ -315,7 +315,7 @@ class DeploymentManager:
                     command_and_args=['upload', str(deployment_config.file_path)]
                 )
 
-            self.LOGGER.info(f"Successfully uploaded")
+            self.LOGGER.info("Successfully uploaded")
             self._remember_successful_upload(deployment_config)
         except Exception as e:
             self.LOGGER.error(f"Upload failed: {e}")
@@ -329,7 +329,7 @@ class DeploymentManager:
         :param deployment_config: the deployment configuration that was successfully compiled
         :return: a RememberedCompileInfo instance representing the remembered compile info
         """
-        self.LOGGER.debug(f"Remembering compilation success")
+        self.LOGGER.debug("Remembering compilation success")
         config_hash = self._calculate_config_hash(deployment_config)
         if config_hash is None:
             raise ValueError("Config hash cannot be None")
@@ -357,7 +357,7 @@ class DeploymentManager:
 
         :param deployment_config: the deployment configuration that was successfully uploaded
         """
-        self.LOGGER.debug(f"Remembering upload success")
+        self.LOGGER.debug("Remembering upload success")
 
         binary_hash = self._calculate_firmware_binary_hash(deployment_config)
         if binary_hash is None:
@@ -414,7 +414,7 @@ class DeploymentManager:
         if log_to_console:
             logger = self.LOGGER
 
-        self._run_esphome_subprocess(log_file=log_file, logger=logger, *command_and_args)
+        self._run_esphome_subprocess(*command_and_args, log_file=log_file, logger=logger)
         # self._run_esphome_module(*args)
 
     def _create_esphome_command_log_file(self, deployment_config: EspHomeDeploymentConfiguration, args: List[str]):
@@ -570,7 +570,7 @@ class DeploymentManager:
                     f"Detected downgrade of esphome version: {current_esphome_version} < {compile_info.esphome_version}.")
                 if not compile_options.allow_downgrade:
                     raise AssertionError("Downgrade not allowed. Use the '--allow-downgrade' flag to enable downgrading.")
-                self.LOGGER.info(f"Allowing ESPHome version downgrade as per '--allow-downgrade' flag, proceeding with compile.")
+                self.LOGGER.info("Allowing ESPHome version downgrade as per '--allow-downgrade' flag, proceeding with compile.")
                 self.compile_configuration(deployment_config, log_to_console)
                 return
 
@@ -602,9 +602,9 @@ class DeploymentManager:
             binary_file = deployment_config.binary_file_path
             if hasattr(binary_file, 'exists') and not binary_file.exists():
                 raise FileNotFoundError()
-        except FileNotFoundError:
+        except FileNotFoundError as ex:
             file_ref = getattr(deployment_config, "file_path", None) or getattr(deployment_config, "filename", deployment_config)
-            raise FirmwareBinaryNotFound(f"Firmware binary not found for {file_ref}, please compile first.")
+            raise FirmwareBinaryNotFound(f"Firmware binary not found for {file_ref}, please compile first.") from ex
         compile_info: Optional[CompileInfo] = self._get_remembered_compile_info(deployment_config)
         upload_info: Optional[UploadInfo] = self._get_remembered_upload_info(deployment_config)
         if upload_info is not None:
@@ -618,9 +618,9 @@ class DeploymentManager:
 
             if upload_info.binary_hash == current_binary_hash:
                 if not upload_options.force:
-                    self.LOGGER.warning(f"Local firmware binary has not changed, skipping upload")
+                    self.LOGGER.warning("Local firmware binary has not changed, skipping upload")
                     return
                 else:
-                    self.LOGGER.info(f"Local firmware binary has not changed, forcing upload as per '--force' flag.")
+                    self.LOGGER.info("Local firmware binary has not changed, forcing upload as per '--force' flag.")
 
         self.upload_configuration(deployment_config, log_to_console)

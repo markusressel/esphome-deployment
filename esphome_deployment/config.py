@@ -9,7 +9,7 @@ from container_app_conf.source.toml_source import TomlSource
 from container_app_conf.source.yaml_source import YamlSource
 from py_range_parse import parse_range
 
-from esphome_deployment.const import *
+from esphome_deployment.const import CONFIG_NODE_DEPLOYMENT_COORDINATOR, CONFIG_NODE_ROOT
 
 
 class AppConfig(ConfigBase):

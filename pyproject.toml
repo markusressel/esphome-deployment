@@ -37,3 +37,14 @@ testpaths = [
 dev = [
     "pytest==9.1.1"
 ]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "PLE", "RUF100", "S602", "S605"]
+ignore = [
+    "E501", # line length
+    "B008", # the options used as defaults are never modified
+]
+
+[tool.ruff.lint.per-file-ignores]
+"esphome_deployment/deployment/__init__.py" = ["F541", "F841"]
+"esphome_deployment/util/__init__.py" = ["B007"]

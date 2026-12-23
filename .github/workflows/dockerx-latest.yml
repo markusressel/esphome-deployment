@@ -29,52 +29,47 @@ jobs:
     #    platform: [ "linux/arm64", "linux/arm/v7", "linux/amd64" ]
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
-
-      # this writes the tag name into GIT_TAG_NAME
-      - name: Get tag name
-        uses: little-core-labs/get-git-tag@v3.0.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       # https://github.com/docker/setup-qemu-action
       - name: Set up QEMU
-        uses: docker/setup-qemu-action@v4
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4
       # https://github.com/docker/setup-buildx-action
       - name: Set up Docker Buildx
         id: buildx
-        uses: docker/setup-buildx-action@v4
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
         #with:
         #  install: true
 
-      - name: Cache Docker layers
-        uses: actions/cache@v6
-        id: cache
-        with:
-          path: /tmp/.buildx-cache
-          key: ${{ runner.os }}-buildx-${{ github.sha }}
-          restore-keys: |
-            ${{ runner.os }}-buildx-
-
       - name: Inspect builder
+        env:
+          NAME: ${{ steps.buildx.outputs.name }}
+          ENDPOINT: ${{ steps.buildx.outputs.endpoint }}
+          STATUS: ${{ steps.buildx.outputs.status }}
+          FLAGS: ${{ steps.buildx.outputs.flags }}
+          PLATFORMS: ${{ steps.buildx.outputs.platforms }}
         run: |
-          echo "Name:      ${{ steps.buildx.outputs.name }}"
-          echo "Endpoint:  ${{ steps.buildx.outputs.endpoint }}"
-          echo "Status:    ${{ steps.buildx.outputs.status }}"
-          echo "Flags:     ${{ steps.buildx.outputs.flags }}"
-          echo "Platforms: ${{ steps.buildx.outputs.platforms }}"
+          echo "Name:      $NAME"
+          echo "Endpoint:  $ENDPOINT"
+          echo "Status:    $STATUS"
+          echo "Flags:     $FLAGS"
+          echo "Platforms: $PLATFORMS"
 
       - name: Figure out release tag
         id: prep
         run: |
-          if [ $GITHUB_REF_TYPE == "tag" ]; then
+          if [ "$GITHUB_REF_TYPE" == "tag" ]; then
             RELEASE_VERSION=${GITHUB_REF_NAME#*/}
           else
             RELEASE_VERSION='latest'
           fi
-          echo ::set-output name=version::${RELEASE_VERSION}
+          echo "version=${RELEASE_VERSION}" >> "$GITHUB_OUTPUT"
 
       - name: Log into registry ${{ env.REGISTRY }}
         if: github.event_name != 'pull_request'
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
@@ -82,7 +77,7 @@ jobs:
 
       - name: Extract Docker metadata
         id: meta
-        uses: docker/metadata-action@v6
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
@@ -91,7 +86,7 @@ jobs:
 
       - name: Build and push Docker image
         id: build-and-push
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: .
           # linux/arm64 doesn't currently work because cffi doesn't want to build :(

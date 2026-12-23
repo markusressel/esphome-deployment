@@ -1,5 +1,3 @@
-import pytest
-
 from esphome_deployment.util.semver import SemVerVersion
 from tests import TestBase
 
