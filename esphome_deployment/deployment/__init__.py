@@ -1,12 +1,16 @@
 import datetime
+import logging
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, Any, List, Optional, Set, Tuple
 
-from ruamel.yaml.comments import TaggedScalar, CommentedMap
+from ruamel.yaml.comments import CommentedMap, CommentedSeq, TaggedScalar
 
 from esphome_deployment.util import load_json_file, load_yaml_file
 from esphome_deployment.util.semver import SemVerVersion
+
+LOGGER = logging.getLogger(__name__)
 
 
 @dataclass
@@ -80,10 +84,16 @@ class EspHomeDeploymentConfiguration:
 
     @property
     def esphome(self) -> Dict[str, Any]:
-        return self.parsed_yaml_content.get("esphome", {})
+        # the section can also be missing or an "!include", f.ex. if it is defined by a package
+        esphome_section = self.parsed_yaml_content.get("esphome")
+        return esphome_section if isinstance(esphome_section, dict) else {}
 
     @property
     def _esphome_base_path(self) -> Path:
+        # same as ESPHome, which uses the path as it is, i.e. relative to the working directory
+        data_dir = os.environ.get("ESPHOME_DATA_DIR")
+        if data_dir:
+            return Path(data_dir)
         return self.path / ".esphome"
 
     @property
@@ -91,7 +101,7 @@ class EspHomeDeploymentConfiguration:
         build_path = self._esphome_base_path
         esphome_name = self.esphome.get("name", None)
 
-        build_path_config: Optional[str] = self.parsed_yaml_content.get("esphome", {}).get("build_path", None)
+        build_path_config: Optional[str] = self.esphome.get("build_path", None)
         if build_path_config:
             build_path = build_path / build_path_config
         else:
@@ -105,25 +115,43 @@ class EspHomeDeploymentConfiguration:
         # f.ex. the yaml configuration file "quinled-dig2go-pc-monitor-left.yaml" can have a compile path of
         # ".esphome/build/quinled_dig2go_bedroom_ceiling/.pioenvs/quinled_dig2go_bedroom_ceiling/firmware.bin"
 
-        esphome_name = self.parsed_yaml_content["esphome"]["name"]
-        # old esphome versions used this path:
-        binary_file_path = self.build_path / f".pioenvs/{esphome_name}/firmware.bin"
-        if binary_file_path.exists():
-            return binary_file_path
+        candidates = []
 
-        # newer ones use this one:
-        binary_file_path = self.build_path / f"build/firmware.factory.bin"
-        if binary_file_path.exists():
-            return binary_file_path
+        esphome_name = self.esphome.get("name", None)
+        if esphome_name:
+            candidates += [
+                # PlatformIO and the native ESP8266 toolchain use this path:
+                self.build_path / f".pioenvs/{esphome_name}/firmware.bin",
+                # the native ESP-IDF toolchain uses this one:
+                self.build_path / "build/firmware.factory.bin",
+            ]
+
+        # The name can also come from a package or contain substitutions, which only ESPHome can resolve.
+        # It stores the resulting path when compiling.
+        stored_binary_path = self.esphom_storage_data.get("firmware_bin_path", None)
+        # older versions of ESPHome store a missing path as "None"
+        if stored_binary_path and stored_binary_path != "None":
+            stored_binary_path = Path(stored_binary_path)
+            if stored_binary_path.parent.name == "build":
+                candidates.append(stored_binary_path.parent / "firmware.factory.bin")
+            candidates.append(stored_binary_path)
+
+        for candidate in candidates:
+            if candidate.exists():
+                return candidate
 
         raise FileNotFoundError(f"Could not find firmware binary for {self.file_path} in expected locations.")
 
     @property
     def esphom_storage_data(self) -> Dict[str, Any]:
         data_file_path = self._esphome_base_path / "storage" / f"{self.filename}.json"
+        if not data_file_path.exists():
+            # not compiled on this machine yet
+            return {}
         try:
-            return load_json_file(data_file_path)
-        except Exception as ex:
+            return load_json_file(data_file_path) or {}
+        except (OSError, ValueError) as ex:
+            LOGGER.warning(f"Failed to read the data stored by ESPHome in '{data_file_path}': {ex}")
             return {}
 
     @property
@@ -154,12 +182,13 @@ class EspHomeDeploymentConfiguration:
 
     @staticmethod
     def _parse_deployment_options(parsed_yaml: Dict[str, Any]) -> Tuple[Optional[bool], List[str], Optional[str]]:
-        raw_options = parsed_yaml.get(".esphome_deployment", {})
+        # the section is None if all of its options are commented out
+        raw_options = parsed_yaml.get(".esphome_deployment") or {}
         deploy: Optional[bool] = None
         if "deploy" in raw_options:
             deploy = bool(raw_options.get("deploy"))
 
-        raw_tags = raw_options.get("tags", [])
+        raw_tags = raw_options.get("tags") or []
         if not isinstance(raw_tags, list):
             raw_tags = [raw_tags]
         tags = [str(tag) for tag in raw_tags]
@@ -214,6 +243,10 @@ class EspHomeDeploymentConfiguration:
         for package in self.packages:
             if not package.file:
                 continue
+            if "$" in str(package.file) and not package.file.exists():
+                LOGGER.warning(
+                    f"Deployment options of package '{package.name}' of '{self.filename}' are ignored because its path contains a substitution.")
+                continue
 
             package_yaml = load_yaml_file(package.file)
             if not isinstance(package_yaml, dict):
@@ -249,13 +282,23 @@ class EspHomeDeploymentConfiguration:
         #     file: packages/my_package.yaml
         #     vars:
         #       var1: value1
+        #
+        # Both can also be the items of a list instead of having a name:
+        # packages:
+        #   - !include packages/my_package.yaml
+        #
+        # Remote packages ("github://..." or a map with a "url") are only known to ESPHome.
 
         raw_packages = self.parsed_yaml_content.get("packages", {})
-        if not isinstance(raw_packages, dict):
+        if isinstance(raw_packages, CommentedSeq):
+            named_packages = [(str(index), package) for index, package in enumerate(raw_packages)]
+        elif isinstance(raw_packages, dict):
+            named_packages = list(raw_packages.items())
+        else:
             return []
 
         result = []
-        for package_name, package_value in raw_packages.items():
+        for package_name, package_value in named_packages:
             if isinstance(package_value, TaggedScalar):
                 if package_value.value is None:
                     continue
@@ -267,6 +310,8 @@ class EspHomeDeploymentConfiguration:
                     )
                 )
             elif isinstance(package_value, CommentedMap):
+                if "url" in package_value:
+                    continue
                 package_file = package_value.get("file")
                 if package_file is None:
                     continue
