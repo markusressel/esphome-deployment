@@ -126,6 +126,7 @@ class DeploymentCoordinator:
             manager.clean(
                 name=single_name,
                 path=path,
+                log_to_console=log_to_console,
             )
             return WorkerResultCustom(state="Cleaned", is_success=True)
 
