@@ -1,0 +1,10 @@
+# Releases with releasekit, the maintainer's release tool (see RELEASING.md).
+
+[project]
+default_branch = "main"
+
+[release]
+version_files = [{ path = "pyproject.toml", pattern = '^version = "(.*)"$' }]
+# publishes to PyPI; the GitHub release is created by releasekit before
+workflow = "python_publish.yaml"
+install = "**Install or update:** `pip install --upgrade esphome-deployment=={version}`, or the Docker image `ghcr.io/markusressel/esphome-deployment:{version}`."
