@@ -610,7 +610,8 @@ class DeploymentManager:
         if upload_info is not None:
             current_binary_hash = self._calculate_firmware_binary_hash(deployment_config)
 
-            if compile_info.binary_hash != current_binary_hash:
+            # the state can contain an upload without a compile, f.ex. if the file was edited
+            if compile_info is not None and compile_info.binary_hash != current_binary_hash:
                 self.LOGGER.warning(
                     f"Local firmware binary doesn't match last compiled firmware (expected: {compile_info.binary_hash}, actual: {current_binary_hash}). A recompile is recommended. If you still want to upload, use the '--ignore-compiled-binary-mismatch' flag.")
                 if not upload_options.ignore_compiled_binary_mismatch:
