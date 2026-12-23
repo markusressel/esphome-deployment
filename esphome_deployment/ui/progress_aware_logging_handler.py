@@ -3,6 +3,7 @@ from datetime import datetime
 
 from rich.console import Console
 from rich.logging import RichHandler
+from rich.markup import escape
 from rich.text import Text
 
 from esphome_deployment.ui.util import get_device_color
@@ -31,7 +32,7 @@ class ProgressAwareLoggingHandler(RichHandler):
             **kwargs
         )
         # set explicitly to None so the format_time_ms function is used for time formatting instead
-        self.setFormatter(logging.Formatter(fmt="%(device_styled)s %(message)s"))
+        self.setFormatter(logging.Formatter(fmt="%(device_styled)s %(escaped_message)s"))
 
     def emit(self, record):
         if not hasattr(record, "device"):
@@ -42,5 +43,8 @@ class ProgressAwareLoggingHandler(RichHandler):
             # Pad the name to 20 characters for perfect vertical alignment
             padded_name = f"{record.device:<20}"
             record.device_styled = f"[bold {color}]{padded_name}[/]"
+
+        # only the device name uses markup, square brackets in the message are part of its text
+        record.escaped_message = escape(record.getMessage())
 
         super().emit(record)

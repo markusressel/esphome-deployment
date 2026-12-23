@@ -30,7 +30,7 @@ class AppConfig(ConfigBase):
             CONFIG_NODE_ROOT,
             "log_level"
         ],
-        regex=re.compile(f" {'|'.join(logging._nameToLevel.keys())}", flags=re.IGNORECASE),
+        regex=re.compile('|'.join(logging._nameToLevel.keys()), flags=re.IGNORECASE),
         default="INFO",
     )
 
