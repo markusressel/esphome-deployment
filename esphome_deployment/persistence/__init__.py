@@ -1,11 +1,14 @@
 import datetime
 import json
+import logging
 from pathlib import Path
 from typing import Optional
 
 from esphome_deployment.deployment import EspHomeDeploymentConfiguration, CompileInfo, UploadInfo
 from esphome_deployment.util import load_json_file
 from esphome_deployment.util.semver import SemVerVersion
+
+LOGGER = logging.getLogger(__name__)
 
 
 class DeploymentPersistence:
@@ -68,9 +71,15 @@ class DeploymentPersistence:
         if not isinstance(config_hash, str) or not isinstance(esphome_version, str) or not isinstance(binary_hash, str):
             return None
 
+        try:
+            parsed_esphome_version = SemVerVersion(esphome_version)
+        except ValueError as ex:
+            LOGGER.warning(f"Ignoring the compile info in '{target_file}': {ex}")
+            return None
+
         return CompileInfo(
             config_hash=config_hash,
-            esphome_version=SemVerVersion(esphome_version),
+            esphome_version=parsed_esphome_version,
             binary_hash=binary_hash,
         )
 
@@ -104,7 +113,12 @@ class DeploymentPersistence:
         if not isinstance(binary_hash, str) or not isinstance(timestamp, str):
             return None
 
-        converted_timestamp = datetime.datetime.fromisoformat(timestamp)
+        try:
+            converted_timestamp = datetime.datetime.fromisoformat(timestamp)
+        except ValueError as ex:
+            LOGGER.warning(f"Ignoring the upload info in '{target_file}': {ex}")
+            return None
+
         return UploadInfo(
             binary_hash=binary_hash,
             timestamp=converted_timestamp
@@ -135,11 +149,12 @@ class DeploymentPersistence:
             if tmp_file.exists():
                 try:
                     tmp_file.unlink()
-                except Exception:
-                    pass
+                except OSError as ex:
+                    LOGGER.warning(f"Failed to remove temporary file '{tmp_file}': {ex}")
 
     def _load_deployment_file(self, target_file: Path) -> Optional[dict]:
         try:
             return load_json_file(target_file)
-        except Exception:
+        except (OSError, ValueError) as ex:
+            LOGGER.warning(f"Failed to read the deployment state in '{target_file}', continuing without it: {ex}")
             return None
