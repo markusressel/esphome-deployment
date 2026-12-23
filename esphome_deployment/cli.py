@@ -17,7 +17,7 @@ from esphome_deployment.deployment.deployment_coordinator import DeploymentCoord
 from esphome_deployment.deployment.deployment_manager import DeploymentManager
 from esphome_deployment.persistence import DeploymentPersistence
 from esphome_deployment.ui.progress_aware_logging_handler import ProgressAwareLoggingHandler
-from esphome_deployment.util import load_yaml_file
+from esphome_deployment.util import find_configuration_file, load_yaml_file
 
 parent_dir = os.path.abspath(os.path.join(os.path.abspath(__file__), "..", ".."))
 sys.path.append(parent_dir)
@@ -309,7 +309,7 @@ def _detect_device_configuration_names(
             tag = [tag]
         # we need to load the YAML files to check the tags
         for config_name in config_names:
-            file_path = path / f"{config_name}.yaml"
+            file_path = find_configuration_file(path, config_name)
             content = load_yaml_file(file_path)
             deployment_config = EspHomeDeploymentConfiguration(
                 file_path=file_path,
@@ -319,7 +319,8 @@ def _detect_device_configuration_names(
             if any(t in config_tags for t in tag):
                 tagged_config_names.append(config_name)
 
-    return named_config_names + tagged_config_names
+    # a configuration can match both filters, but must not be processed twice at the same time
+    return list(dict.fromkeys(named_config_names + tagged_config_names))
 
 
 if __name__ == '__main__':

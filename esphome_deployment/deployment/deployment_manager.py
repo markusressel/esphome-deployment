@@ -6,7 +6,7 @@ from typing import List, Optional
 
 from esphome_deployment.config import AppConfig
 from esphome_deployment.deployment import EspHomeDeploymentConfiguration, CompileInfo, UploadInfo, CompileOptions, UploadOptions
-from esphome_deployment.util import calculate_md5_file, calculate_md5_yaml_recursive, load_yaml_file
+from esphome_deployment.util import calculate_md5_file, calculate_md5_yaml_recursive, find_configuration_file, load_yaml_file
 from esphome_deployment.util.semver import SemVerVersion
 
 
@@ -46,7 +46,7 @@ class DeploymentManager:
         :param name: the name of the deployment (filename without extension)
         :param path: the path where the configuration file is located
         """
-        file_path = path / f"{name}.yaml"
+        file_path = find_configuration_file(path, name)
         file_paths = [file_path]
         deployment_configuration = self.load_deployment_configurations(file_paths)
         filtered_deployments = self.filter_deployments(deployment_configuration)
@@ -66,7 +66,7 @@ class DeploymentManager:
         :param name: the name of the deployment (filename without extension)
         :param path: the path where the configuration file is located
         """
-        file_path = path / f"{name}.yaml"
+        file_path = find_configuration_file(path, name)
         file_paths = [file_path]
         deployment_configuration = self.load_deployment_configurations(file_paths)
         filtered_deployments = self.filter_deployments(deployment_configuration)
@@ -102,7 +102,7 @@ class DeploymentManager:
         :param path: the path where the configuration file is located
         :param compile_options: options for compilation
         """
-        file_path = path / f"{name}.yaml"
+        file_path = find_configuration_file(path, name)
         file_paths = [file_path]
         deployment_configuration = self.load_deployment_configurations(file_paths)
         filtered_deployments = self.filter_deployments(deployment_configuration)
@@ -122,7 +122,7 @@ class DeploymentManager:
         :param path: the path where the configuration file is located
         :param upload_options: options for upload
         """
-        file_path = path / f"{name}.yaml"
+        file_path = find_configuration_file(path, name)
         file_paths = [file_path]
         deployment_configuration = self.load_deployment_configurations(file_paths)
         filtered_deployments = self.filter_deployments(deployment_configuration)
@@ -151,7 +151,7 @@ class DeploymentManager:
         :param compile_options: options for compilation
         :param upload_options: options for upload
         """
-        file_path = path / f"{name}.yaml"
+        file_path = find_configuration_file(path, name)
         file_paths = [file_path]
         deployment_configuration = self.load_deployment_configurations(file_paths)
         filtered_deployments = self.filter_deployments(deployment_configuration)

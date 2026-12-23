@@ -113,6 +113,7 @@ Commands:
   compile  Compile the given deployment(s)
   config   Print the current configuration
   deploy   Deploy (compile + upload) the given deployment(s)
+  logs     Show logs for the given deployment
   upload   Upload the given deployment(s)
 ```
 

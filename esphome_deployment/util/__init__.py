@@ -115,6 +115,21 @@ def find_included_paths(data: Any) -> List[Path]:
     return included_paths
 
 
+def find_configuration_file(directory: Path, name: str) -> Path:
+    """
+    Get the path of a device configuration, which can have the extension ".yaml" or ".yml".
+
+    :param directory: Path to the directory of the configurations.
+    :param name: Name of the configuration (filename without extension).
+    :return: Path to the ".yml" file if only that one exists, otherwise the path to the ".yaml" file.
+    """
+    yaml_file = directory / f"{name}.yaml"
+    yml_file = directory / f"{name}.yml"
+    if yml_file.exists() and not yaml_file.exists():
+        return yml_file
+    return yaml_file
+
+
 def load_yaml_file(file_path: Path) -> Optional[Dict]:
     """
     Load a YAML file and return its content as a dictionary.
