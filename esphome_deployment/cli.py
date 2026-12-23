@@ -236,11 +236,11 @@ def c_logs(
     Show logs for the given deployment
     """
     names = _detect_device_configuration_names(name, None)
-    
+
     if not names:
         click.echo(f"No configuration found for '{name}'")
         sys.exit(1)
-        
+
     if len(names) > 1:
         click.echo(f"Found multiple configurations for '{name}': {', '.join(names)}. Please specify exactly one.")
         sys.exit(1)
