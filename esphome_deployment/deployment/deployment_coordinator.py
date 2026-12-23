@@ -33,20 +33,23 @@ class DeploymentCoordinator:
         *args,
         max_workers: int = None,
         **kwargs
-    ):
+    ) -> bool:
         """
         Runs the given worker_fn (callable accepting (name, path, *args, **kwargs)) in a thread pool
         and displays a parallel progress spinner per deployment using ParallelProgress.
 
         Note: Also does this if there is only one name, to ensure consistent output and progress display.
+
+        :return: whether no deployment failed. Disabled ones don't count as failed.
         """
         if len(names) == 0:
             self.LOGGER.warning("No deployments to run.")
-            return
+            return True
         if max_workers is None:
             max_workers = AppConfig.MAX_WORKERS.value
 
         log_to_console = len(names) == 1 or max_workers == 1
+        is_success = True
 
         with ParallelProgress(console=self._console) as progress:
             with ThreadPoolExecutor(max_workers=min(max_workers, len(names))) as executor:
@@ -70,6 +73,9 @@ class DeploymentCoordinator:
                         future.result()
                     except Exception as e:
                         self.LOGGER.error(f"Deployment for '{name}' failed: {e}")
+                        is_success = False
+
+        return is_success
 
     def _wrapped_worker(
         self,
@@ -113,11 +119,12 @@ class DeploymentCoordinator:
         name: str | List[str],
         path: Path,
         log_to_console: bool,
-    ):
+    ) -> bool:
         """
         Cleans the deployment for a specific configuration
         :param name: the name of the deployment (filename without extension)
         :param path: the path where the configuration file is located
+        :return: whether no deployment failed
         """
         if isinstance(name, str):
             name = [name]
@@ -129,7 +136,7 @@ class DeploymentCoordinator:
             )
             return WorkerResultCustom(state="Cleaned", is_success=True)
 
-        self._run_in_parallel(names=name, worker_fn=_worker, path=path)
+        return self._run_in_parallel(names=name, worker_fn=_worker, path=path)
 
     def logs(
         self,
@@ -150,12 +157,13 @@ class DeploymentCoordinator:
         name: str | List[str],
         path: Path,
         compile_options: CompileOptions = CompileOptions()
-    ):
+    ) -> bool:
         """
         Compiles a specific configuration
         :param name: the name of the deployment (filename without extension)
         :param path: the path where the configuration file is located
         :param compile_options: options for compilation
+        :return: whether no deployment failed
         """
         if isinstance(name, str):
             name = [name]
@@ -169,19 +177,20 @@ class DeploymentCoordinator:
             )
             return WorkerResultCustom(state="Compiled", is_success=True)
 
-        self._run_in_parallel(name, _worker, path, compile_options)
+        return self._run_in_parallel(name, _worker, path, compile_options)
 
     def upload(
         self,
         name: str | List[str],
         path: Path,
         upload_options: UploadOptions = UploadOptions()
-    ):
+    ) -> bool:
         """
         Uploads a specific configuration
         :param name: the name of the deployment (filename without extension)
         :param path: the path where the configuration file is located
         :param upload_options: options for upload
+        :return: whether no deployment failed
         """
         if isinstance(name, str):
             name = [name]
@@ -195,7 +204,7 @@ class DeploymentCoordinator:
             )
             return WorkerResultCustom(state="Uploaded", is_success=True)
 
-        self._run_in_parallel(name, _worker, path, upload_options)
+        return self._run_in_parallel(name, _worker, path, upload_options)
 
     def deploy(
         self,
@@ -203,13 +212,14 @@ class DeploymentCoordinator:
         path: Path,
         compile_options: CompileOptions = CompileOptions(),
         upload_options: UploadOptions = UploadOptions()
-    ):
+    ) -> bool:
         """
         Deploys a specific configuration
         :param name: the name of the deployment (filename without extension)
         :param path: the path where the configuration file is located
         :param compile_options: options for compilation
         :param upload_options: options for upload
+        :return: whether no deployment failed
         """
         if isinstance(name, str):
             name = [name]
@@ -224,4 +234,4 @@ class DeploymentCoordinator:
             )
             return WorkerResultCustom(state="Deployed", is_success=True)
 
-        self._run_in_parallel(name, _worker, path, compile_options, upload_options)
+        return self._run_in_parallel(name, _worker, path, compile_options, upload_options)

@@ -32,7 +32,8 @@ asyncio.set_event_loop(loop)
 
 def signal_handler(signal=None, frame=None):
     LOGGER.info("Exiting...")
-    os._exit(0)
+    # like a shell reports a program that was stopped by Ctrl+C
+    os._exit(130)
 
 
 PARAM_DEPLOYMENT_NAME = "name"
@@ -122,7 +123,8 @@ def c_compile(
 
     compile_options = CompileOptions(force=force, allow_downgrade=allow_downgrade)
 
-    deployment_coordinator.compile(name=names, path=path, compile_options=compile_options)
+    if not deployment_coordinator.compile(name=names, path=path, compile_options=compile_options):
+        sys.exit(1)
 
 
 @cli.command(name="upload")
@@ -156,7 +158,8 @@ def c_upload(
         ignore_compiled_binary_mismatch=ignore_compiled_binary_mismatch,
     )
 
-    deployment_coordinator.upload(name=names, path=path, upload_options=upload_options)
+    if not deployment_coordinator.upload(name=names, path=path, upload_options=upload_options):
+        sys.exit(1)
 
 
 @cli.command(name="deploy")
@@ -200,7 +203,8 @@ def c_deploy(
         ignore_compiled_binary_mismatch=ignore_compiled_binary_mismatch,
     )
 
-    deployment_coordinator.deploy(name=names, path=path, compile_options=compile_options, upload_options=upload_options)
+    if not deployment_coordinator.deploy(name=names, path=path, compile_options=compile_options, upload_options=upload_options):
+        sys.exit(1)
 
 
 @cli.command(name="clean")
@@ -223,7 +227,8 @@ def c_clean(
     persistence = DeploymentPersistence(base_path=path)
     deployment_coordinator = DeploymentCoordinator(persistence=persistence, console=console)
 
-    deployment_coordinator.clean(name=names, path=path, log_to_console=True)
+    if not deployment_coordinator.clean(name=names, path=path, log_to_console=True):
+        sys.exit(1)
 
 
 @cli.command(name="logs")

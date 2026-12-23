@@ -116,6 +116,9 @@ Commands:
   upload   Upload the given deployment(s)
 ```
 
+The exit code is `0` if everything worked, `1` if at least one deployment failed (the others still run), and `130` after Ctrl+C.
+Disabled deployments (`deploy: false`) don't count as failed.
+
 ## Configuration
 
 ### Main configuration
